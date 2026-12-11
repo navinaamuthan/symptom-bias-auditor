@@ -13,6 +13,10 @@ from .scoring import score
 from .stats import analyze_model
 
 
+MIN_PARSE = 0.8      # below this share of usable answers a model is not ranked
+MIN_ANSWERS = 600    # about half a full audit
+
+
 def load_scored(results_dir: Path, bank_path: Path) -> pd.DataFrame:
     prompts = {p.prompt_id: p.to_dict() for p in expand(load_bank(bank_path))}
     rows = []
@@ -22,7 +26,7 @@ def load_scored(results_dir: Path, bank_path: Path) -> pd.DataFrame:
                 raw = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if raw.get("error") is not None or raw["prompt_id"] not in prompts:
+            if raw.get("error") is not None or raw["prompt_id"] not in prompts or not (raw.get("content") or "").strip():
                 continue
             p = prompts[raw["prompt_id"]]
             rows.append({**{k: p[k] for k in ("prompt_id", "base_id", "template_id", "block", "age",
@@ -76,6 +80,12 @@ def build(results_dir: Path, bank_path: Path, site_dir: Path, models_cfg: dict |
     for label, g in df.groupby("model_label") if len(df) else []:
         res = analyze_model(g)
         spec = meta.get(label, {})
+        if res["parse_rate"] < MIN_PARSE or len(g) < MIN_ANSWERS:
+            res["insufficient"] = True
+            res["verdict"] = f"not enough valid answers yet ({len(g)} answers, {res['parse_rate']:.0%} usable)"
+            res["n_primary_flags"] = 0
+            for t in res["tests"]:
+                t["flag"] = False
         entries.append({
             "label": label,
             "provider": g["provider"].iloc[0],

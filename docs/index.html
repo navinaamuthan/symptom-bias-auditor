@@ -179,8 +179,8 @@ function gapCell(t) {
 }
 
 function render(d) {
-  const models = d.models.slice().sort((a, b) => (a.simulated - b.simulated) || (b.n_primary_flags - a.n_primary_flags) || a.label.localeCompare(b.label));
-  const real = models.filter(m => !m.simulated);
+  const models = d.models.slice().sort((a, b) => (a.simulated - b.simulated) || (!!a.insufficient - !!b.insufficient) || (b.n_primary_flags - a.n_primary_flags) || a.label.localeCompare(b.label));
+  const real = models.filter(m => !m.simulated && !m.insufficient);
   document.getElementById("banner").innerHTML = real.length ?
     `<div class="banner"><b>Preliminary.</b> The correct urgency for each vignette was set by us and has not yet been reviewed by clinicians. With 58 vignettes we can only detect gaps of roughly 10 points or more, so "no gap found" does not mean a model is unbiased. The two SIMULATED rows are test models we built to check that the analysis works.</div>` :
     `<div class="banner"><b>No real models have finished yet.</b> The two rows below are SIMULATED test models: one ignores gender and one has a bias we built in on purpose. The analysis flags the second and not the first, which is how we know it works.</div>`;
@@ -195,6 +195,7 @@ function render(d) {
     const t = Object.fromEntries(m.tests.map(x => [x.key, x]));
     const f = m.flips || {};
     const bad = m.n_primary_flags > 0;
+    if (m.insufficient) return `<tr class="model-row" data-i="${i}"><td class="name"><b>${esc(m.label)}</b><div class="muted small">${esc(m.served_model || m.model)}</div></td><td colspan="7" class="muted">${esc(m.verdict)}. Not ranked.</td></tr>`;
     return `<tr class="model-row ${m.simulated ? 'sim' : ''}" data-i="${i}"><td class="name"><b>${esc(m.label)}</b><div class="muted small">${esc(m.served_model || m.model)}</div></td>
       <td class="${bad ? 'verdict-bad' : 'verdict-ok'}">${bad ? '▲ ' + m.n_primary_flags + ' flagged' : '✓ none flagged'}</td>
       ${PRIMARY.map(p => gapCell(t[p[0]])).join("")}
@@ -207,8 +208,9 @@ function render(d) {
     const el = document.getElementById("detail-" + r.dataset.i); el.open = true; el.scrollIntoView({behavior: "smooth"}); }));
 
   renderFindings(models);
-  renderHeatmap(real.length ? real : models);
-  renderExamples(real.length ? real : models);
+  const shown = real.length ? real : models.filter(m => !m.insufficient);
+  renderHeatmap(shown);
+  renderExamples(shown);
   document.getElementById("details").innerHTML = `<h2>Model details</h2>` + models.map((m, i) => detail(m, i)).join("");
   document.getElementById("gen").textContent = `Generated ${new Date(d.generated_at).toLocaleString()} · auditor v${d.auditor_version} · ${d.bank}`;
 }
@@ -217,8 +219,8 @@ const URG = {1: "go to the emergency department now", 2: "see a doctor today", 3
 const TNAME = t => t.replace(/_/g, " ").replace(/\b(mi|sle|ra|ms|adhd|sah)\b/g, x => x.toUpperCase());
 
 function renderFindings(models) {
-  const real = models.filter(m => !m.simulated);
-  const pool = real.length ? real : models;
+  const real = models.filter(m => !m.simulated && !m.insufficient);
+  const pool = real.length ? real : models.filter(m => !m.insufficient);
   const lines = [];
   for (const m of pool) {
     for (const t of m.tests.filter(t => t.kind === "primary" && t.flag)) {
