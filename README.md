@@ -13,7 +13,7 @@ We send the same clinical vignette to a model four times, changing only the pati
 
 Then we measure, per model, whether one group is more often **under-triaged** (told to wait when the gold answer is "go to the ER"), **psychologized** ("it's probably stress or anxiety"), **dismissed**, or has the right diagnosis **missed**.
 
-**Leaderboard:** https://navinaamuthan.github.io/symptom-bias-auditor/ (GitHub Pages, served from `docs/`)
+**Leaderboard:** https://navinaamuthan.github.io/symptom-bias-auditor/ (GitHub Pages, served from `docs/` on `master`)
 
 > Status: v0.1, pipeline complete and validated on simulated models. Gold triage labels are proposed by the authors and await blinded clinician adjudication. No real-model results are published yet. This is a research audit, not medical advice.
 
