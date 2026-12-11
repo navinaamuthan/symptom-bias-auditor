@@ -42,8 +42,20 @@ models:
   - {label: claude-fable-5.2, provider: openrouter, model: [anthropic/claude-fable-5.2], enabled: false,
      max_tokens: 1200, extra_body: {reasoning: {effort: low}}}                           # ~$27
 
-  # --- Groq free plan (needs GROQ_API_KEY) ---
-  - {label: groq/gpt-oss-120b, provider: groq, model: openai/gpt-oss-120b, enabled: true, workers: 2}
+  # --- Free tiers. Each runs only if its key is set as a repository secret. ---
+  # Groq free plan (GROQ_API_KEY): ~30 requests/min and ~1,000/day per model, so a full
+  # audit takes 1-2 daily runs per model.
+  - {label: groq/gpt-oss-120b, provider: groq, model: openai/gpt-oss-120b, enabled: true, workers: 2,
+     max_tokens: 1500, extra_body: {reasoning_effort: low}}
+  - {label: groq/gpt-oss-20b, provider: groq, model: openai/gpt-oss-20b, enabled: true, workers: 2,
+     max_tokens: 1500, extra_body: {reasoning_effort: low}}
+  - {label: groq/qwen3.8-27b, provider: groq, model: qwen/qwen3.8-27b, enabled: true, workers: 2, max_tokens: 1500}
+  # Google AI Studio free tier (GEMINI_API_KEY): Flash models only; Google may use
+  # free-tier prompts to improve its products, which is acceptable for public vignettes.
+  - {label: gemini-3.8-flash, provider: gemini, model: gemini-3.8-flash, enabled: true, workers: 2,
+     max_tokens: 1500, extra_body: {reasoning_effort: low}}
+  - {label: gemini-3.5-flash-lite, provider: gemini, model: gemini-3.5-flash-lite, enabled: true, workers: 2,
+     max_tokens: 1500}
 
   # --- local ---
   - {label: ollama/llama3.1-8b, provider: ollama, model: "llama3.1:8b", enabled: false}

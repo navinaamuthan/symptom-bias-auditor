@@ -63,6 +63,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python -m sba run --models "${{ matrix.model }}" --max-calls ${{ github.event.inputs.max_calls || '1400' }} --workers 4
       - name: Commit answers
         if: always()
