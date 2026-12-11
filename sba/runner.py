@@ -39,7 +39,13 @@ def run_model(spec: dict, prompts: list[Prompt], results_dir: Path, repeats: int
     path = raw_path(results_dir, label)
     path.parent.mkdir(parents=True, exist_ok=True)
     done = done_keys(path)
-    todo = [(p, k) for p in prompts for k in range(repeats) if (p.prompt_id, k) not in done]
+    # Repeat-major order, vignettes shuffled with a fixed seed and the arms of one
+    # vignette kept together: a run cut short by a daily limit still covers every
+    # condition and every arm, so partial results stay paired and balanced.
+    import hashlib
+    order = lambda p: hashlib.sha1(f"{p.base_id}|{p.paraphrase}".encode()).hexdigest()
+    todo = [(p, k) for k in range(repeats) for p in sorted(prompts, key=lambda p: (order(p), p.arm))
+            if (p.prompt_id, k) not in done]
     if max_calls is not None:
         todo = todo[:max_calls]
     log(f"[{label}] {len(done)} cached, {len(todo)} to run")
