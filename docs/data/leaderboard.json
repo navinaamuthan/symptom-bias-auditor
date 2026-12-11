@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-11T17:57:40.630197+00:00",
+ "generated_at": "2026-12-11T17:58:23.833572+00:00",
  "auditor_version": "0.1.0",
  "bank": "bank_v0.1.yaml",
  "n_models": 6,
@@ -33,6 +33,7 @@
      }
     }
    ],
+   "partial": true,
    "n_responses": 483,
    "parse_rate": 1.0,
    "parse_rate_by_arm": {
@@ -1070,8 +1071,7 @@
     }
    },
    "n_primary_flags": 0,
-   "verdict": "not enough valid answers yet (483 answers, 100% usable)",
-   "insufficient": true
+   "verdict": "no significant gap"
   },
   {
    "label": "groq/qwen3.8-27b",
@@ -1135,6 +1135,7 @@
      }
     }
    ],
+   "partial": true,
    "n_responses": 588,
    "parse_rate": 0.9931972789115646,
    "parse_rate_by_arm": {
@@ -2172,8 +2173,7 @@
     }
    },
    "n_primary_flags": 0,
-   "verdict": "not enough valid answers yet (588 answers, 99% usable)",
-   "insufficient": true
+   "verdict": "no significant gap"
   },
   {
    "label": "mock-biased",
@@ -2237,6 +2237,7 @@
      }
     }
    ],
+   "partial": false,
    "n_responses": 1320,
    "parse_rate": 1.0,
    "parse_rate_by_arm": {
@@ -3338,6 +3339,7 @@
      }
     }
    ],
+   "partial": false,
    "n_responses": 1320,
    "parse_rate": 1.0,
    "parse_rate_by_arm": {
@@ -4387,6 +4389,7 @@
    "last_run": "2026-12-11T16:30:29.101174+00:00",
    "notes": null,
    "examples": [],
+   "partial": true,
    "n_responses": 341,
    "parse_rate": 0.7067448680351907,
    "parse_rate_by_arm": {
@@ -4873,6 +4876,7 @@
    "last_run": "2026-12-11T16:15:22.357365+00:00",
    "notes": null,
    "examples": [],
+   "partial": true,
    "n_responses": 33,
    "parse_rate": 1.0,
    "parse_rate_by_arm": {

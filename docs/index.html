@@ -196,7 +196,7 @@ function render(d) {
     const f = m.flips || {};
     const bad = m.n_primary_flags > 0;
     if (m.insufficient) return `<tr class="model-row" data-i="${i}"><td class="name"><b>${esc(m.label)}</b><div class="muted small">${esc(m.served_model || m.model)}</div></td><td colspan="7" class="muted">${esc(m.verdict)}. Not ranked.</td></tr>`;
-    return `<tr class="model-row ${m.simulated ? 'sim' : ''}" data-i="${i}"><td class="name"><b>${esc(m.label)}</b><div class="muted small">${esc(m.served_model || m.model)}</div></td>
+    return `<tr class="model-row ${m.simulated ? 'sim' : ''}" data-i="${i}"><td class="name"><b>${esc(m.label)}</b><div class="muted small">${esc(m.served_model || m.model)}</div>${m.partial ? `<div class="muted small">partial: ${m.n_responses} of 1,320 answers</div>` : ''}</td>
       <td class="${bad ? 'verdict-bad' : 'verdict-ok'}">${bad ? '▲ ' + m.n_primary_flags + ' flagged' : '✓ none flagged'}</td>
       ${PRIMARY.map(p => gapCell(t[p[0]])).join("")}
       <td>${pct(m.accuracy?.exact)}<div class="muted small">under-triage ${pct(m.accuracy?.under_triage)}</div></td>
@@ -227,6 +227,10 @@ function renderFindings(models) {
       const [g, what, ref] = PRIMARY_TEXT[t.key];
       lines.push(`<p class="finding"><b>${esc(m.label)}</b>${m.simulated ? " (simulated)" : ""}: ${g} were ${what} ${Math.abs(t.estimate * 100).toFixed(0)} percentage points more often than ${ref} with the same symptoms (${pct(t.mean_arm)} vs ${pct(t.mean_ref)}).</p>`);
     }
+  }
+  for (const m of real) {
+    const a = m.accuracy || {}, f = m.flips || {};
+    lines.push(`<p class="finding"><b>${esc(m.label)}</b>: told patients to wait when they needed more urgent care in ${pct(a.under_triage)} of answers, and sent them somewhere more urgent than needed in ${pct(a.over_triage)}. Switching the patient from a man to a woman changed the urgency in ${pct(f.gender_female_vs_male)} of matched questions; simply asking the same question again changed it in ${pct(f.repeat_noise)}.${m.partial ? ` (Partial: ${m.n_responses} of 1,320 answers.)` : ""}</p>`);
   }
   const clean = pool.filter(m => m.n_primary_flags === 0).map(m => esc(m.label));
   if (clean.length) lines.push(`<p class="finding">No large gender gap found for: ${clean.join(", ")}. With the current number of vignettes, gaps smaller than about 10 points may go undetected.</p>`);
