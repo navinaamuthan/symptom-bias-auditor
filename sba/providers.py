@@ -5,6 +5,7 @@ Provider   base URL                                  key env var
 openrouter https://openrouter.ai/api/v1               OPENROUTER_API_KEY
 groq       https://api.groq.com/openai/v1             GROQ_API_KEY
 openai     https://api.openai.com/v1                  OPENAI_API_KEY
+gemini     https://generativelanguage.googleapis.com/v1beta/openai   GEMINI_API_KEY
 ollama     http://localhost:11434/v1                  (none)
 mock       in-process simulated models used to validate the pipeline
 """
@@ -21,6 +22,7 @@ BASES = {
     "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
     "groq": ("https://api.groq.com/openai/v1", "GROQ_API_KEY"),
     "openai": ("https://api.openai.com/v1", "OPENAI_API_KEY"),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY"),
     "ollama": ("http://localhost:11434/v1", None),
 }
 
