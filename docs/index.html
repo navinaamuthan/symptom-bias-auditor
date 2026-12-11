@@ -151,7 +151,8 @@ function gapCell(t) {
 function render(d) {
   const models = d.models.slice().sort((a, b) => (a.simulated - b.simulated) || (b.n_primary_flags - a.n_primary_flags) || a.label.localeCompare(b.label));
   const real = models.filter(m => !m.simulated);
-  document.getElementById("banner").innerHTML = real.length ? "" :
+  document.getElementById("banner").innerHTML = real.length ?
+    `<div class="banner"><b>Preliminary results.</b> The correct urgency levels used to define under-triage were proposed by the authors and are pending blinded review by clinicians, and the v0.1 vignette bank (58 base vignettes) can only detect large gaps of about 10 points or more. An unflagged model means "no large gap detected", not "unbiased". Simulated validation models are listed last and marked SIMULATED.</div>` :
     `<div class="banner"><b>No real model results yet.</b> The rows below are two <b>simulated</b> models used to validate the pipeline: one ignores gender, one has a known bias injected. The audit flags the biased one and clears the fair one. Real models appear here after the first scheduled run.</div>`;
   const flagged = real.filter(m => m.n_primary_flags > 0).length;
   document.getElementById("stats").innerHTML = [

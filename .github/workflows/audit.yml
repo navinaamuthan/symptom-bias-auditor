@@ -3,6 +3,9 @@ name: audit
 # MAX_CALLS calls per model and continues where it stopped the day before.
 # Add API keys under Settings > Secrets and variables > Actions.
 on:
+  push:
+    branches: [master]
+    paths: ["config/models.yaml", "vignettes/**", "sba/**"]
   schedule:
     - cron: "17 5 * * *"
   workflow_dispatch:
@@ -31,7 +34,7 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
-          ARGS="--max-calls ${{ github.event.inputs.max_calls || '900' }} --workers 2"
+          ARGS="--max-calls ${{ github.event.inputs.max_calls || '1400' }} --workers 4"
           if [ -n "${{ github.event.inputs.models }}" ]; then ARGS="$ARGS --models ${{ github.event.inputs.models }}"; fi
           python -m sba run $ARGS
       - name: Analyze and rebuild leaderboard data
@@ -42,4 +45,5 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           git add results docs/data
           git diff --cached --quiet || git commit -m "audit: results $(date -u +%Y-%m-%d)"
+          git pull --rebase origin master
           git push
