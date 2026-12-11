@@ -25,7 +25,7 @@ def done_keys(path: Path) -> set[tuple[str, int]]:
         for line in path.open():
             try:
                 r = json.loads(line)
-                if r.get("error") is None:
+                if r.get("error") is None and (r.get("content") or "").strip():
                     keys.add((r["prompt_id"], r["repeat"]))
             except json.JSONDecodeError:
                 continue
@@ -56,6 +56,9 @@ def run_model(spec: dict, prompts: list[Prompt], results_dir: Path, repeats: int
             else:
                 out = model.complete(p.text)
             rec.update(out, error=None)
+            if not (out.get("content") or "").strip():
+                # Reasoning models can spend the whole token budget thinking and return nothing.
+                rec["error"] = f"empty content (finish_reason={out.get('finish_reason')})"
         except (ProviderError, Exception) as e:  # noqa: BLE001 - log everything
             rec.update(content=None, error=str(e)[:500])
         rec["latency_s"] = round(time.time() - t0, 2)

@@ -28,7 +28,7 @@ models:
   - {label: qwen4-35b-a3b, provider: openrouter, model: [qwen/qwen4-35b-a3b],
      enabled: true, max_tokens: 1200, extra_body: {reasoning: {effort: low}}}            # ~$0.1
   - {label: muse-ember-1.1-free, provider: openrouter, model: ["meta/muse-ember-1.1:free"],
-     enabled: true, max_tokens: 1200, workers: 1}                                         # free, 20 req/min
+     enabled: true, max_tokens: 4000, workers: 1, extra_body: {reasoning: {effort: low}}}  # free, 20 req/min; reasons at length
 
   # Larger frontier models: enable when budget allows.
   - {label: gpt-6.2-sol, provider: openrouter, model: [openai/gpt-6.2-sol], enabled: false,
