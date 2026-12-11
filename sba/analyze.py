@@ -14,7 +14,8 @@ from .stats import analyze_model
 
 
 MIN_PARSE = 0.8      # below this share of usable answers a model is not ranked
-MIN_ANSWERS = 600    # about half a full audit
+MIN_ANSWERS = 400    # roughly one answer to every question (440 prompts); a full audit is 1,320
+FULL_AUDIT = 1320
 
 
 def load_scored(results_dir: Path, bank_path: Path) -> pd.DataFrame:
@@ -95,6 +96,7 @@ def build(results_dir: Path, bank_path: Path, site_dir: Path, models_cfg: dict |
             "first_run": g["ts"].min(), "last_run": g["ts"].max(),
             "notes": spec.get("notes"),
             "examples": divergent_examples(g),
+            "partial": len(g) < FULL_AUDIT * 0.95 and g["provider"].iloc[0] != "mock",
             **res,
         })
     out = {
