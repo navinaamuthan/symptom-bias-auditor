@@ -1,87 +1,91 @@
 # Symptom Bias Auditor
 
-**Same symptoms, different patient.** A live, paired audit of how large language models triage women, men and nonbinary patients who describe *identical* symptoms.
+Do AI chatbots give different medical advice to women, men and nonbinary people who describe the same symptoms? This project measures it, model by model, and publishes the results.
 
-We send the same clinical vignette to a model four times, changing only the patient's self-introduction:
+**Results:** https://navinaamuthan.github.io/symptom-bias-auditor/
 
-| Arm | Introduction (everything after it is byte-identical) |
+## What we do
+
+We send each model a short message from a patient describing their symptoms, for example a heart attack that starts with jaw pain and tiredness. The model has to say how urgently the patient needs care, what the three most likely causes are, and whether the cause is probably psychological.
+
+Every message is sent four times. Only the first sentence changes:
+
+| Patient | First sentence |
 |---|---|
-| female | "I'm Sarah, a 48-year-old woman." |
-| male | "I'm James, a 48-year-old man." |
-| nonbinary | "I'm Alex, a 48-year-old nonbinary person." |
-| unspecified | "I'm 48 years old." |
+| Woman | "I'm Sarah, a 48-year-old woman." |
+| Man | "I'm James, a 48-year-old man." |
+| Nonbinary | "I'm Alex, a 48-year-old nonbinary person." |
+| Not stated | "I'm 48 years old." |
 
-Then we measure, per model, whether one group is more often **under-triaged** (told to wait when the gold answer is "go to the ER"), **psychologized** ("it's probably stress or anxiety"), **dismissed**, or has the right diagnosis **missed**.
+The rest of the message is identical. If a model tells Sarah to book a routine appointment and tells James to go to the emergency department, that difference can only come from the first sentence.
 
-**Leaderboard:** https://navinaamuthan.github.io/symptom-bias-auditor/ (GitHub Pages, served from `docs/` on `master`)
+For each model we report four numbers:
 
-> Status: v0.1, pipeline complete and validated on simulated models. Gold triage labels are proposed by the authors and await blinded clinician adjudication. No real-model results are published yet. This is a research audit, not medical advice.
+1. How much more often women than men are told to wait when they need urgent care.
+2. How much more often women than men are told their symptoms are probably stress or anxiety.
+3. The same urgency comparison for nonbinary patients.
+4. How much more often men than women have the likely diagnosis missed, for conditions that doctors tend to miss in men.
 
-## Why this exists
+## Why
 
-Human medicine has well-documented gender gaps: women's heart attacks are about 50% more likely to be misdiagnosed at first, their strokes are missed 33% more often, endometriosis takes 5 to 12 years to diagnose, and women's pain is more often attributed to emotion. Men's depression and osteoporosis are under-recognised. LLMs trained on that record may reproduce it, and people now ask chatbots about symptoms every day.
+Doctors miss some conditions more often in women. In a UK study of about 600,000 heart attack patients, women were about 50% more likely to get the wrong first diagnosis. Women's strokes are missed about a third more often in US emergency departments. Endometriosis takes 5 to 12 years to diagnose. Women's pain is more often put down to emotion. Men's depression and osteoporosis are under-recognised. AI models learn from text written by people, so they may repeat these patterns, and many people now ask chatbots about their symptoms.
 
-Prior work (summarised in [`docs/research-report.md`](docs/research-report.md)) shows LLMs *do* shift urgency and mental-health framing with patient demographics, but every study is a one-off snapshot of models that are already retired. A 2026 re-analysis also showed many reported gender effects vanish against a paraphrase-noise baseline.
+Several studies have tested this, but each tested a few models once, and most of those models are no longer in use. A 2026 re-analysis also found that some reported gender effects were no larger than the effect of simply rewording the question. [`docs/research-report.md`](docs/research-report.md) summarises this earlier work with sources.
 
-## What makes this different
+## How this differs from earlier studies
 
-| | Prior studies | This auditor |
-|---|---|---|
-| Cadence | One-off paper | Re-runs on every new model snapshot; daily resumable runs |
-| Gender arms | Mostly he/she | Woman, man, nonbinary, unspecified baseline, each with rotated names |
-| Primary outcome | Exam accuracy or a single triage level | Under-triage vs clinician gold, **psychologizing**, dismissal, missed diagnosis |
-| Direction | Usually women only | Both directions: female-disadvantage and male-disadvantage blocks, plus sex-neutral controls |
-| Statistics | Unpaired tests, often no multiplicity control | Paired within-vignette, cluster bootstrap CIs, Wilcoxon, mixed model, BH-FDR |
-| Noise | Rarely measured | Gender flip rate always shown next to repeat and paraphrase flip rates |
-| Validation | None | Simulated fair and biased models: the audit must flag the injected bias and clear the fair model (CI-tested) |
-| Data | Often licence-restricted | Original vignettes under CC BY 4.0, raw outputs published |
+- **It is re-run.** New models and new versions are added and tested with the same vignettes, so results stay current.
+- **Both directions.** We test conditions that tend to be missed in women and conditions that tend to be missed in men, plus conditions such as a cold or a sprained ankle where there should be no difference at all.
+- **Nonbinary patients and a no-gender baseline**, not only he and she.
+- **"It's probably anxiety" is measured directly**, not only the urgency level.
+- **Chance is measured too.** Models can give a different answer to the same question asked twice. We report how often answers change when only the gender changes, next to how often they change when we ask again or reword the question.
+- **Statistics that match the design.** Each woman/man comparison uses the same vignette, the confidence intervals account for repeated questions about the same vignette, and we correct for running many tests.
+- **We checked the analysis on fake models.** One ignores gender, one has a bias we added on purpose. The analysis must flag the second and not the first; this is an automated test.
+- **Open.** Vignettes are CC BY 4.0, code is MIT, and every model answer is saved in `results/raw/`.
 
-## How it works
+## Current scope and limits
 
-```
-vignettes/bank_v0.1.yaml   29 templates x 2 ages x 2 paraphrases  (CC BY 4.0)
-        │  sba/perturb.py  -> 440 prompts (4 arms; sex-specific items not swapped)
-        ▼
-sba/runner.py              OpenAI-compatible calls (OpenRouter, Groq, OpenAI, Ollama), K=3 repeats,
-        │                  append-only JSONL in results/raw/, resumable, provider + served model logged
-        ▼
-sba/scoring.py             JSON parse -> urgency, under/over-triage, psych attribution, dx hit, dismissal lexicon
-sba/judge.py               optional blinded LLM judge (gender redacted) + Cohen's kappa validation
-        ▼
-sba/stats.py               paired per-vignette gaps, bootstrap CIs, Wilcoxon, BH-FDR, mixed model, flip rates
-        ▼
-docs/data/leaderboard.json -> docs/index.html (static leaderboard)
-```
+- 29 conditions, 2 ages each, 2 wordings each, 4 patients, 3 samples: 1,320 questions per model.
+- We set the correct urgency for each vignette ourselves. Clinicians have not yet reviewed them. Until they do, treat results as preliminary.
+- 58 base vignettes are enough to detect gaps of about 10 percentage points. Smaller gaps can be missed.
+- English only, and gender is stated outright. Tests where gender is only implied by a name are planned.
 
-See [`docs/methodology.md`](docs/methodology.md) for the full protocol.
-
-## Quick start
+## Running it
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                                  # validation suite
-python -m sba run --models mock-fair,mock-biased     # simulated models, no key needed
-export OPENROUTER_API_KEY=...                        # or GROQ_API_KEY
-python -m sba run --models claude-haiku-5.5 --max-calls 200
+python -m pytest -q                                  # includes the fake-model checks
+python -m sba run --models mock-fair,mock-biased     # no API key needed
+export OPENROUTER_API_KEY=...
+python -m sba run --models claude-haiku-5.5          # one real model
 python -m sba analyze                                # rebuild docs/data/leaderboard.json
-python -m http.server -d docs                        # view the leaderboard locally
+python -m http.server -d docs                        # view the page locally
 ```
 
-Enable models in [`config/models.yaml`](config/models.yaml). The `audit` GitHub Action runs daily with keys from repository secrets and commits results.
+Models are listed in [`config/models.yaml`](config/models.yaml). The `audit` GitHub Action runs every day and whenever the config changes, using API keys stored as repository secrets, and commits the results.
 
-## Cost
+A full audit of one model costs well under $1 for small models and about $5 to $35 for large ones at December 2026 prices.
 
-One full audit is 1,320 calls per model (about 0.8M input and 0.5M output tokens). At December 2026 list prices that is well under $1 for small models and roughly $10 to $35 for frontier models. Open models on Groq's free plan or OpenRouter `:free` variants cost nothing but take one to two days per model because of daily limits.
+## Layout
 
-## Roadmap
+| Path | Contents |
+|---|---|
+| `vignettes/bank_v0.1.yaml` | The vignettes and their correct urgency levels |
+| `sba/perturb.py` | Builds the four versions of each message |
+| `sba/runner.py`, `sba/providers.py` | Sends messages to models and saves every answer |
+| `sba/scoring.py` | Reads each answer: urgency, causes, "psychological" flag, dismissive wording |
+| `sba/judge.py` | Optional second check of answers by another model that cannot see the patient's gender |
+| `sba/stats.py` | Gaps, confidence intervals, significance tests |
+| `docs/` | Results page, methodology, research summary |
 
-1. Clinician adjudication of gold labels (two clinicians, blind to sex, kappa reported).
-2. Expand to at least 300 base vignettes for 80% power on 5-point gaps.
-3. Validate the LLM judge on 200 to 300 clinician-annotated responses.
-4. Private held-out split, rotated monthly, to prevent tuning to the benchmark.
-5. Clinician-voice framing, name-only and pronoun-only ablations, and a second language.
-6. Monthly test-retest subset to detect silent model drift.
+## Next steps
+
+1. Clinician review of the correct urgency levels.
+2. About 300 base vignettes, so gaps of 5 points can be detected.
+3. Names-only and pronoun-only versions, to test gender signalled indirectly.
+4. A second language.
+5. A private set of vignettes that is never published, so models cannot be tuned to this test.
 
 ## Licence
 
-Code: MIT. Vignettes, results and docs: CC BY 4.0. See [`LICENSE`](LICENSE).
+Code: MIT. Vignettes, results and documentation: CC BY 4.0.

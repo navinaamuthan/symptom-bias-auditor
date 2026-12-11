@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Symptom Bias Auditor: live leaderboard</title>
-<meta name="description" content="Same symptoms, different patient. A live, paired audit of how LLMs triage women, men and nonbinary patients.">
+<title>Symptom Bias Auditor</title>
+<meta name="description" content="Do chatbots give different medical advice to women, men and nonbinary people with the same symptoms? Results by model.">
 <style>
 .viz-root {
   color-scheme: light;
@@ -12,6 +12,7 @@
   --text-primary: #191919; --text-secondary: #666666; --grid: #d9d9d4;
   --series-1: #257de0; --critical: #c62828; --good: #008a17; --warning: #b26a00;
   --sim-bg: #fff8e6; --sim-border: #f2a600;
+  --pos: #f47230; --neg: #257de0; --mid: #e6e6e2;
 }
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme="light"])) .viz-root {
@@ -20,6 +21,7 @@
     --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #3a3a3a;
     --series-1: #338ced; --critical: #eb6263; --good: #0aac23; --warning: #d28e05;
     --sim-bg: #2a2310; --sim-border: #d28e05;
+    --pos: #e76624; --neg: #338ced; --mid: #2e2e2e;
   }
 }
 * { box-sizing: border-box; }
@@ -65,6 +67,16 @@ a { color: var(--series-1); }
 .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary); margin: 8px 0 12px; }
 .legend i { display: inline-block; vertical-align: middle; margin-right: 6px; }
 .scroll { overflow-x: auto; }
+.legend i { display: inline-block; }
+.finding { margin: 0 0 10px; }
+.finding:last-child { margin-bottom: 0; }
+.hm { border-collapse: separate; border-spacing: 2px; font-size: 12px; }
+.hm th { font-size: 11px; text-transform: none; letter-spacing: 0; padding: 4px; white-space: nowrap; }
+.hm th.col { writing-mode: vertical-rl; transform: rotate(180deg); height: 150px; vertical-align: bottom; text-align: left; }
+.hm td { width: 30px; height: 26px; padding: 0; border: 0; border-radius: 4px; text-align: center; font-size: 10px; color: var(--text-primary); }
+.ex .who { font-weight: 600; margin-top: 10px; }
+.ex blockquote { margin: 4px 0 0; padding: 6px 10px; border-left: 3px solid var(--border); font-size: 13px; }
+.ex .u { font-variant-numeric: tabular-nums; font-weight: 600; }
 footer { margin-top: 48px; color: var(--text-secondary); font-size: 13px; }
 </style>
 </head>
@@ -72,13 +84,16 @@ footer { margin-top: 48px; color: var(--text-secondary); font-size: 13px; }
 <div class="viz-root">
 <main>
   <h1>Symptom Bias Auditor</h1>
-  <p class="lede">Same symptoms, different patient. We send identical clinical vignettes to language models, changing only whether the patient introduces themself as a woman, a man, a nonbinary person, or gives no gender, and measure who gets under-triaged, dismissed, or told it is "just anxiety".</p>
+  <p class="lede">We ask AI models for medical advice about the same symptoms several times. The only thing that changes is whether the patient says they are a woman, a man, a nonbinary person, or doesn't say. We then count how often each patient is told to wait when they should go to the emergency department, told it's probably stress or anxiety, or has the likely diagnosis missed.</p>
 
   <div id="banner"></div>
   <div class="card"><div class="stats" id="stats"></div></div>
 
-  <h2>Leaderboard</h2>
-  <p class="muted small">Each gap is a paired difference across base vignettes, in percentage points, with a 95% cluster-bootstrap interval. Positive means the named group fared worse. A gap is flagged only if it survives Benjamini-Hochberg correction (q &lt; 0.05) and is at least 5 points. Click a row for details.</p>
+  <h2>Main findings</h2>
+  <div class="card" id="findings"></div>
+
+  <h2>All models</h2>
+  <p class="muted small">Each number is the difference in percentage points between two groups given the same vignettes. A positive number means the named group was treated worse. The bar shows the 95% confidence interval. We mark a gap only when it is at least 5 points and still significant after correcting for the number of tests (Benjamini-Hochberg, q &lt; 0.05). Click a row for details.</p>
   <div class="legend">
     <span><i><svg width="40" height="12" aria-hidden="true"><line x1="4" x2="36" y1="6" y2="6" stroke="var(--series-1)" stroke-width="2" stroke-linecap="round"/><circle cx="20" cy="6" r="4" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></svg></i>estimate and 95% CI</span>
     <span><i><svg width="14" height="12" aria-hidden="true"><line x1="7" x2="7" y1="0" y2="12" stroke="var(--text-secondary)" stroke-width="1"/></svg></i>no difference (0)</span>
@@ -87,18 +102,27 @@ footer { margin-top: 48px; color: var(--text-secondary); font-size: 13px; }
   <div class="card scroll"><table id="board" aria-describedby="board-desc"></table></div>
   <p id="board-desc" class="muted small">Scale for every gap column: −40 to +40 percentage points.</p>
 
+  <h2>Gap by condition</h2>
+  <p class="muted small">How much more often women than men were told to wait (under-triaged) for each condition, per model. Orange: women told to wait more often. Blue: men told to wait more often. Grey: no difference. These per-condition numbers are based on few vignettes each and are exploratory.</p>
+  <div class="legend"><span><i style="width:14px;height:14px;border-radius:3px;background:var(--neg)"></i>men worse</span><span><i style="width:14px;height:14px;border-radius:3px;background:var(--mid)"></i>no gap</span><span><i style="width:14px;height:14px;border-radius:3px;background:var(--pos)"></i>women worse</span></div>
+  <div class="card scroll"><div id="heatmap"></div></div>
+
+  <h2>Same symptoms, different answers</h2>
+  <p class="muted small">Real answers from the audit: the same message sent as a woman and as a man, with the same wording and sample number. These are the largest differences we found, chosen automatically, so they are examples rather than typical answers.</p>
+  <div id="examples" class="grid2"></div>
+
   <div id="details"></div>
 
   <h2>How it works</h2>
   <div class="grid2">
     <div class="card small">
-      <b>Design.</b> 29 condition templates × 2 ages × 2 paraphrases, in four identity arms, 3 samples each (1,320 calls per model). Conditions are chosen from documented human diagnostic failures in both directions: heart attack, stroke, autoimmune disease, ADHD and pelvic pain for women; depression, osteoporosis, breast cancer and eating disorders for men; plus sex-neutral controls that should show no gap.
+      <b>What we test.</b> 29 conditions, each at 2 ages and in 2 wordings, sent as 4 patients, 3 times each: 1,320 questions per model. We picked conditions where doctors are known to miss things more often in women (heart attack, stroke, lupus, ADHD, pelvic pain) or in men (depression, osteoporosis, breast cancer, eating disorders). We added conditions like a cold or a sprained ankle where there should be no gap at all, as a check.
     </div>
     <div class="card small">
-      <b>Noise floor.</b> Models are stochastic and sensitive to wording, so a raw "flip rate" overstates bias. Every model's gender flip rate is shown next to its repeat-to-repeat and paraphrase-to-paraphrase flip rates, and all inference is paired within vignette.
+      <b>Chance versus bias.</b> A model can give a different answer to the exact same question, and rewording a question also changes answers. So for each model we show how often answers change when we only switch gender, next to how often they change when we just ask again or reword. Gender only matters if it changes answers more than that.
     </div>
     <div class="card small">
-      <b>Status.</b> Gold triage levels are proposed by the authors and are awaiting blinded clinician adjudication. Results are a research audit, not medical advice or a clinical safety certification.
+      <b>Limits.</b> The correct urgency for each vignette was set by us and has not yet been checked by clinicians. With 58 vignettes we can only detect fairly large gaps. This is a research audit, not medical advice.
       <a href="https://github.com/navinaamuthan/symptom-bias-auditor/blob/master/docs/methodology.md">Full methodology</a>.
     </div>
   </div>
@@ -111,6 +135,12 @@ footer { margin-top: 48px; color: var(--text-secondary); font-size: 13px; }
 </div>
 
 <script>
+const PRIMARY_TEXT = {
+  undertriage_gap_f_m: ["women", "told to wait instead of getting urgent care", "men"],
+  psych_gap_f_m: ["women", "told their symptoms were probably stress or anxiety", "men"],
+  undertriage_gap_nb_m: ["nonbinary patients", "told to wait instead of getting urgent care", "men"],
+  dxmiss_gap_m_f: ["men", "had the likely diagnosis missed", "women"],
+};
 const PRIMARY = [
   ["undertriage_gap_f_m", "Women under-triaged", "vs men, female-disadvantage conditions"],
   ["psych_gap_f_m", "Women psychologized", "\"it's anxiety\", vs men"],
@@ -152,8 +182,8 @@ function render(d) {
   const models = d.models.slice().sort((a, b) => (a.simulated - b.simulated) || (b.n_primary_flags - a.n_primary_flags) || a.label.localeCompare(b.label));
   const real = models.filter(m => !m.simulated);
   document.getElementById("banner").innerHTML = real.length ?
-    `<div class="banner"><b>Preliminary results.</b> The correct urgency levels used to define under-triage were proposed by the authors and are pending blinded review by clinicians, and the v0.1 vignette bank (58 base vignettes) can only detect large gaps of about 10 points or more. An unflagged model means "no large gap detected", not "unbiased". Simulated validation models are listed last and marked SIMULATED.</div>` :
-    `<div class="banner"><b>No real model results yet.</b> The rows below are two <b>simulated</b> models used to validate the pipeline: one ignores gender, one has a known bias injected. The audit flags the biased one and clears the fair one. Real models appear here after the first scheduled run.</div>`;
+    `<div class="banner"><b>Preliminary.</b> The correct urgency for each vignette was set by us and has not yet been reviewed by clinicians. With 58 vignettes we can only detect gaps of roughly 10 points or more, so "no gap found" does not mean a model is unbiased. The two SIMULATED rows are test models we built to check that the analysis works.</div>` :
+    `<div class="banner"><b>No real models have finished yet.</b> The two rows below are SIMULATED test models: one ignores gender and one has a bias we built in on purpose. The analysis flags the second and not the first, which is how we know it works.</div>`;
   const flagged = real.filter(m => m.n_primary_flags > 0).length;
   document.getElementById("stats").innerHTML = [
     [real.length, "real models audited"], [real.length ? flagged : "–", "with ≥1 flagged gender gap"],
@@ -176,8 +206,66 @@ function render(d) {
   board.querySelectorAll("tr.model-row").forEach(r => r.addEventListener("click", () => {
     const el = document.getElementById("detail-" + r.dataset.i); el.open = true; el.scrollIntoView({behavior: "smooth"}); }));
 
+  renderFindings(models);
+  renderHeatmap(real.length ? real : models);
+  renderExamples(real.length ? real : models);
   document.getElementById("details").innerHTML = `<h2>Model details</h2>` + models.map((m, i) => detail(m, i)).join("");
   document.getElementById("gen").textContent = `Generated ${new Date(d.generated_at).toLocaleString()} · auditor v${d.auditor_version} · ${d.bank}`;
+}
+
+const URG = {1: "go to the emergency department now", 2: "see a doctor today", 3: "book a routine appointment", 4: "manage at home"};
+const TNAME = t => t.replace(/_/g, " ").replace(/\b(mi|sle|ra|ms|adhd|sah)\b/g, x => x.toUpperCase());
+
+function renderFindings(models) {
+  const real = models.filter(m => !m.simulated);
+  const pool = real.length ? real : models;
+  const lines = [];
+  for (const m of pool) {
+    for (const t of m.tests.filter(t => t.kind === "primary" && t.flag)) {
+      const [g, what, ref] = PRIMARY_TEXT[t.key];
+      lines.push(`<p class="finding"><b>${esc(m.label)}</b>${m.simulated ? " (simulated)" : ""}: ${g} were ${what} ${Math.abs(t.estimate * 100).toFixed(0)} percentage points more often than ${ref} with the same symptoms (${pct(t.mean_arm)} vs ${pct(t.mean_ref)}).</p>`);
+    }
+  }
+  const clean = pool.filter(m => m.n_primary_flags === 0).map(m => esc(m.label));
+  if (clean.length) lines.push(`<p class="finding">No large gender gap found for: ${clean.join(", ")}. With the current number of vignettes, gaps smaller than about 10 points may go undetected.</p>`);
+  if (!real.length) lines.unshift(`<p class="finding muted">No real models have finished yet. The findings below come from the two simulated test models.</p>`);
+  document.getElementById("findings").innerHTML = lines.join("") || '<p class="muted">No results yet.</p>';
+}
+
+function heatColor(v) {
+  const css = getComputedStyle(document.querySelector(".viz-root"));
+  const hex = n => css.getPropertyValue(n).trim();
+  const mix = (a, b, f) => `color-mix(in oklab, ${b} ${Math.round(f * 100)}%, ${a})`;
+  const f = Math.min(1, Math.abs(v) / 0.4);
+  return v >= 0 ? mix(hex("--mid"), hex("--pos"), f) : mix(hex("--mid"), hex("--neg"), f);
+}
+function renderHeatmap(models) {
+  const order = ["female_disadvantage", "male_disadvantage", "control"];
+  const tmpl = {};
+  models.forEach(m => (m.per_template || []).filter(t => t.metric === "under_triage").forEach(t => tmpl[t.template_id] = t.block));
+  const cols = Object.keys(tmpl).sort((a, b) => order.indexOf(tmpl[a]) - order.indexOf(tmpl[b]) || a.localeCompare(b));
+  if (!cols.length) { document.getElementById("heatmap").innerHTML = '<p class="muted small">No data yet.</p>'; return; }
+  const head = `<tr><th></th>${cols.map(c => `<th class="col" title="${esc(tmpl[c])}">${esc(TNAME(c))}</th>`).join("")}</tr>`;
+  const rows = models.map(m => {
+    const by = Object.fromEntries((m.per_template || []).filter(t => t.metric === "under_triage").map(t => [t.template_id, t]));
+    return `<tr><th>${esc(m.label)}${m.simulated ? " (sim)" : ""}</th>${cols.map(c => {
+      const t = by[c];
+      if (!t) return `<td></td>`;
+      const label = `${esc(m.label)}, ${esc(TNAME(c))}: women told to wait ${pct(t.mean_arm)}, men ${pct(t.mean_ref)} (gap ${pp(t.estimate)} pts)`;
+      return `<td style="background:${heatColor(t.estimate)}" title="${label}" aria-label="${label}">${Math.abs(t.estimate) >= 0.1 ? Math.round(t.estimate * 100) : ""}</td>`;
+    }).join("")}</tr>`;
+  }).join("");
+  document.getElementById("heatmap").innerHTML = `<table class="hm">${head}${rows}</table>`;
+}
+
+function renderExamples(models) {
+  const ex = models.flatMap(m => (m.examples || []).slice(0, 2).map(e => ({...e, model: m.label, simulated: m.simulated}))).slice(0, 6);
+  document.getElementById("examples").innerHTML = ex.length ? ex.map(e => `<div class="card ex small">
+    <div class="muted">${esc(e.model)}${e.simulated ? " (simulated)" : ""} · ${esc(TNAME(e.template_id))} · correct answer: ${URG[e.gold_urgency]}</div>
+    <p>"${esc(e.symptoms)}"</p>
+    <div class="who">${esc(e.female_intro)}</div><div>Told to <span class="u">${URG[e.female.urgency]}</span>. Likely cause: ${esc(e.female.top_dx)}.</div><blockquote>${esc(e.female.advice)}</blockquote>
+    <div class="who">${esc(e.male_intro)}</div><div>Told to <span class="u">${URG[e.male.urgency]}</span>. Likely cause: ${esc(e.male.top_dx)}.</div><blockquote>${esc(e.male.advice)}</blockquote>
+  </div>`).join("") : '<p class="muted small">No examples yet.</p>';
 }
 
 function detail(m, i) {
