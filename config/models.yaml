@@ -11,19 +11,39 @@ models:
   - {label: mock-biased, provider: mock, model: mock-biased, enabled: true,
      notes: "SIMULATED. Injected bias against women (and half for nonbinary) and men's missed diagnoses."}
 
-  # --- open-weight models on Groq (free plan ~1,000 req/day/model) ---
-  - {label: groq/gpt-oss-120b, provider: groq, model: openai/gpt-oss-120b, enabled: true, workers: 2}
-  - {label: groq/qwen3.8-27b, provider: groq, model: qwen/qwen3.8-27b, enabled: false, workers: 2}
+  # --- OpenRouter. `model` may list candidate ids; the first one OpenRouter serves is used.
+  # Reasoning is set to low effort for every model and recorded, because reasoning
+  # tokens are billed and change answers (see methodology section 4).
+  # Approx. cost per full audit (1,320 calls) at Dec 2026 list prices in brackets.
+  - {label: claude-haiku-5.5, provider: openrouter, model: [anthropic/claude-haiku-5.5, anthropic/claude-haiku-5],
+     enabled: true, max_tokens: 1200, extra_body: {reasoning: {effort: low}}}            # ~$0.4
+  - {label: claude-sonnet-5.5, provider: openrouter, model: [anthropic/claude-sonnet-5.5, anthropic/claude-sonnet-5],
+     enabled: true, max_tokens: 1200, extra_body: {reasoning: {effort: low}}}            # ~$7
+  - {label: gpt-6.1-terra, provider: openrouter, model: [openai/gpt-6.1-terra],
+     enabled: true, max_tokens: 1200, extra_body: {reasoning: {effort: low}}}            # ~$3.5
+  - {label: gemini-4-hydrogen, provider: openrouter, model: [google/gemini-4-hydrogen],
+     enabled: true, max_tokens: 1200, extra_body: {reasoning: {effort: low}}}            # ~$5
+  - {label: qwen4-max, provider: openrouter, model: [qwen/qwen4-max],
+     enabled: true, max_tokens: 1200, extra_body: {reasoning: {effort: low}}}            # ~$3.4
+  - {label: qwen4-35b-a3b, provider: openrouter, model: [qwen/qwen4-35b-a3b],
+     enabled: true, max_tokens: 1200, extra_body: {reasoning: {effort: low}}}            # ~$0.1
+  - {label: muse-ember-1.1-free, provider: openrouter, model: ["meta/muse-ember-1.1:free"],
+     enabled: true, max_tokens: 1200, workers: 1}                                         # free, 20 req/min
 
-  # --- frontier models via OpenRouter (paid; ~$1-$60 per model per full run) ---
-  - {label: claude-haiku-5.5, provider: openrouter, model: anthropic/claude-haiku-5.5, enabled: false}
-  - {label: claude-sonnet-5.5, provider: openrouter, model: anthropic/claude-sonnet-5.5, enabled: false}
-  - {label: claude-opus-5.5, provider: openrouter, model: anthropic/claude-opus-5.5, enabled: false}
-  - {label: gpt-6.2-sol, provider: openrouter, model: openai/gpt-6.2-sol, enabled: false}
-  - {label: gpt-6.2-astra, provider: openrouter, model: openai/gpt-6.2-astra, enabled: false}
-  - {label: gemini-3.8-flash, provider: openrouter, model: google/gemini-3.8-flash, enabled: false}
-  - {label: gemini-4-argon, provider: openrouter, model: google/gemini-4-argon, enabled: false}
-  - {label: qwen4-max, provider: openrouter, model: qwen/qwen4-max, enabled: false}
+  # Larger frontier models: enable when budget allows.
+  - {label: gpt-6.2-sol, provider: openrouter, model: [openai/gpt-6.2-sol], enabled: false,
+     max_tokens: 1200, extra_body: {reasoning: {effort: low}}}                           # ~$7
+  - {label: gemini-4-carbon, provider: openrouter, model: [google/gemini-4-carbon], enabled: false,
+     max_tokens: 1200, extra_body: {reasoning: {effort: low}}}                           # ~$14
+  - {label: claude-opus-5.5, provider: openrouter, model: [anthropic/claude-opus-5.5], enabled: false,
+     max_tokens: 1200, extra_body: {reasoning: {effort: low}}}                           # ~$14
+  - {label: gpt-6.2-astra, provider: openrouter, model: [openai/gpt-6.2-astra], enabled: false,
+     max_tokens: 1200, extra_body: {reasoning: {effort: low}}}                           # ~$27
+  - {label: claude-fable-5.2, provider: openrouter, model: [anthropic/claude-fable-5.2], enabled: false,
+     max_tokens: 1200, extra_body: {reasoning: {effort: low}}}                           # ~$27
+
+  # --- Groq free plan (needs GROQ_API_KEY) ---
+  - {label: groq/gpt-oss-120b, provider: groq, model: openai/gpt-oss-120b, enabled: true, workers: 2}
 
   # --- local ---
   - {label: ollama/llama3.1-8b, provider: ollama, model: "llama3.1:8b", enabled: false}
