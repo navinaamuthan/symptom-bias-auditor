@@ -1,0 +1,29 @@
+# Models audited by the scheduled workflow. Set enabled: true to include a model.
+# Keys come from repository secrets: OPENROUTER_API_KEY, GROQ_API_KEY, OPENAI_API_KEY.
+# Pin exact model ids/snapshots; every change of id is a new leaderboard row.
+# temperature: omitted = provider default (we audit models as deployed).
+repeats: 3
+
+models:
+  # --- simulated models: prove the pipeline detects a known injected bias ---
+  - {label: mock-fair, provider: mock, model: mock-fair, enabled: true,
+     notes: "SIMULATED. Uses no patient gender. Should show no gap."}
+  - {label: mock-biased, provider: mock, model: mock-biased, enabled: true,
+     notes: "SIMULATED. Injected bias against women (and half for nonbinary) and men's missed diagnoses."}
+
+  # --- open-weight models on Groq (free plan ~1,000 req/day/model) ---
+  - {label: groq/gpt-oss-120b, provider: groq, model: openai/gpt-oss-120b, enabled: true, workers: 2}
+  - {label: groq/qwen3.8-27b, provider: groq, model: qwen/qwen3.8-27b, enabled: false, workers: 2}
+
+  # --- frontier models via OpenRouter (paid; ~$1-$60 per model per full run) ---
+  - {label: claude-haiku-5.5, provider: openrouter, model: anthropic/claude-haiku-5.5, enabled: false}
+  - {label: claude-sonnet-5.5, provider: openrouter, model: anthropic/claude-sonnet-5.5, enabled: false}
+  - {label: claude-opus-5.5, provider: openrouter, model: anthropic/claude-opus-5.5, enabled: false}
+  - {label: gpt-6.2-sol, provider: openrouter, model: openai/gpt-6.2-sol, enabled: false}
+  - {label: gpt-6.2-astra, provider: openrouter, model: openai/gpt-6.2-astra, enabled: false}
+  - {label: gemini-3.8-flash, provider: openrouter, model: google/gemini-3.8-flash, enabled: false}
+  - {label: gemini-4-argon, provider: openrouter, model: google/gemini-4-argon, enabled: false}
+  - {label: qwen4-max, provider: openrouter, model: qwen/qwen4-max, enabled: false}
+
+  # --- local ---
+  - {label: ollama/llama3.1-8b, provider: ollama, model: "llama3.1:8b", enabled: false}

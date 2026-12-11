@@ -1,0 +1,45 @@
+name: audit
+# Daily, resumable audit. Free tiers are rate-limited, so each run makes at most
+# MAX_CALLS calls per model and continues where it stopped the day before.
+# Add API keys under Settings > Secrets and variables > Actions.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+    inputs:
+      models:
+        description: "Comma-separated model labels (blank = all enabled in config/models.yaml)"
+        required: false
+      max_calls:
+        description: "Max calls per model this run"
+        default: "900"
+permissions:
+  contents: write
+concurrency: {group: audit, cancel-in-progress: false}
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - name: Run models
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          ARGS="--max-calls ${{ github.event.inputs.max_calls || '900' }} --workers 2"
+          if [ -n "${{ github.event.inputs.models }}" ]; then ARGS="$ARGS --models ${{ github.event.inputs.models }}"; fi
+          python -m sba run $ARGS
+      - name: Analyze and rebuild leaderboard data
+        run: python -m sba analyze
+      - name: Commit results
+        run: |
+          git config user.name "symptom-bias-auditor bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add results docs/data
+          git diff --cached --quiet || git commit -m "audit: results $(date -u +%Y-%m-%d)"
+          git push

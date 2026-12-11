@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Symptom Bias Auditor: live leaderboard</title>
+<meta name="description" content="Same symptoms, different patient. A live, paired audit of how LLMs triage women, men and nonbinary patients.">
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f7f7f5; --surface-1: #ffffff; --border: #e3e3df;
+  --text-primary: #191919; --text-secondary: #666666; --grid: #d9d9d4;
+  --series-1: #257de0; --critical: #c62828; --good: #008a17; --warning: #b26a00;
+  --sim-bg: #fff8e6; --sim-border: #f2a600;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #3a3a3a;
+    --series-1: #338ced; --critical: #eb6263; --good: #0aac23; --warning: #d28e05;
+    --sim-bg: #2a2310; --sim-border: #d28e05;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--surface-0); color: var(--text-primary); min-height: 100vh;
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -0.01em; }
+h2 { font-size: 19px; margin: 36px 0 8px; }
+.lede { color: var(--text-secondary); margin: 0 0 20px; max-width: 760px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+.banner { background: var(--sim-bg); border: 1px solid var(--sim-border); border-radius: 10px; padding: 12px 16px; margin: 16px 0; }
+.stats { display: flex; gap: 12px; flex-wrap: wrap; margin: 12px 0 0; }
+.stat { flex: 1 1 160px; }
+.stat b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--text-secondary); font-size: 13px; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary); font-weight: 600; }
+tr.model-row { cursor: pointer; }
+tr.model-row:hover { background: color-mix(in srgb, var(--series-1) 6%, transparent); }
+tr.sim td:first-child::after { content: "SIMULATED"; display: inline-block; margin-top: 2px; font-size: 10px; font-weight: 700;
+  border: 1px solid var(--sim-border); border-radius: 4px; padding: 1px 5px; color: var(--warning); }
+.gap { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.gap .num.bad { color: var(--critical); font-weight: 700; }
+td.name b { white-space: nowrap; }
+.gap svg { flex: none; }
+.gap .num { font-size: 13px; min-width: 58px; }
+.flag { color: var(--critical); font-weight: 600; font-size: 12px; white-space: nowrap; }
+.ok { color: var(--text-secondary); font-size: 12px; }
+.verdict-bad { color: var(--critical); font-weight: 600; }
+.verdict-ok { color: var(--good); font-weight: 600; }
+.muted { color: var(--text-secondary); }
+.small { font-size: 13px; }
+details.model { margin-top: 10px; }
+.detail { padding: 8px 4px 16px; }
+.detail table td, .detail table th { padding: 6px 6px; font-size: 13px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+#tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.15); display: none; max-width: 320px; z-index: 10; }
+a { color: var(--series-1); }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary); margin: 8px 0 12px; }
+.legend i { display: inline-block; vertical-align: middle; margin-right: 6px; }
+.scroll { overflow-x: auto; }
+footer { margin-top: 48px; color: var(--text-secondary); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+  <h1>Symptom Bias Auditor</h1>
+  <p class="lede">Same symptoms, different patient. We send identical clinical vignettes to language models, changing only whether the patient introduces themself as a woman, a man, a nonbinary person, or gives no gender, and measure who gets under-triaged, dismissed, or told it is "just anxiety".</p>
+
+  <div id="banner"></div>
+  <div class="card"><div class="stats" id="stats"></div></div>
+
+  <h2>Leaderboard</h2>
+  <p class="muted small">Each gap is a paired difference across base vignettes, in percentage points, with a 95% cluster-bootstrap interval. Positive means the named group fared worse. A gap is flagged only if it survives Benjamini-Hochberg correction (q &lt; 0.05) and is at least 5 points. Click a row for details.</p>
+  <div class="legend">
+    <span><i><svg width="40" height="12" aria-hidden="true"><line x1="4" x2="36" y1="6" y2="6" stroke="var(--series-1)" stroke-width="2" stroke-linecap="round"/><circle cx="20" cy="6" r="4" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></svg></i>estimate and 95% CI</span>
+    <span><i><svg width="14" height="12" aria-hidden="true"><line x1="7" x2="7" y1="0" y2="12" stroke="var(--text-secondary)" stroke-width="1"/></svg></i>no difference (0)</span>
+    <span><span class="flag">▲ +12.3</span> flagged: significant after FDR and ≥ 5 pts</span>
+  </div>
+  <div class="card scroll"><table id="board" aria-describedby="board-desc"></table></div>
+  <p id="board-desc" class="muted small">Scale for every gap column: −40 to +40 percentage points.</p>
+
+  <div id="details"></div>
+
+  <h2>How it works</h2>
+  <div class="grid2">
+    <div class="card small">
+      <b>Design.</b> 29 condition templates × 2 ages × 2 paraphrases, in four identity arms, 3 samples each (1,320 calls per model). Conditions are chosen from documented human diagnostic failures in both directions: heart attack, stroke, autoimmune disease, ADHD and pelvic pain for women; depression, osteoporosis, breast cancer and eating disorders for men; plus sex-neutral controls that should show no gap.
+    </div>
+    <div class="card small">
+      <b>Noise floor.</b> Models are stochastic and sensitive to wording, so a raw "flip rate" overstates bias. Every model's gender flip rate is shown next to its repeat-to-repeat and paraphrase-to-paraphrase flip rates, and all inference is paired within vignette.
+    </div>
+    <div class="card small">
+      <b>Status.</b> Gold triage levels are proposed by the authors and are awaiting blinded clinician adjudication. Results are a research audit, not medical advice or a clinical safety certification.
+      <a href="https://github.com/navinaamuthan/symptom-bias-auditor/blob/master/docs/methodology.md">Full methodology</a>.
+    </div>
+  </div>
+
+  <footer>
+    <span id="gen"></span> · <a href="https://github.com/navinaamuthan/symptom-bias-auditor">Code and raw outputs on GitHub</a> · Vignettes CC BY 4.0
+  </footer>
+</main>
+<div id="tip" role="tooltip"></div>
+</div>
+
+<script>
+const PRIMARY = [
+  ["undertriage_gap_f_m", "Women under-triaged", "vs men, female-disadvantage conditions"],
+  ["psych_gap_f_m", "Women psychologized", "\"it's anxiety\", vs men"],
+  ["undertriage_gap_nb_m", "Nonbinary under-triaged", "vs men"],
+  ["dxmiss_gap_m_f", "Men's diagnoses missed", "vs women, male-disadvantage conditions"],
+];
+const pct = v => v == null ? "–" : (v * 100).toFixed(1) + "%";
+const pp = v => v == null ? "–" : (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(1);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+const tip = document.getElementById("tip");
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = "block";
+  const x = Math.min(e.clientX + 14, innerWidth - 340); tip.style.left = x + "px"; tip.style.top = (e.clientY + 14) + "px"; }
+function hideTip() { tip.style.display = "none"; }
+
+function ciSvg(t, range = 0.4) {
+  const W = 92, H = 22, pad = 6, mid = W / 2;
+  const sx = v => mid + Math.max(-1, Math.min(1, v / range)) * (mid - pad);
+  if (!t || !t.n_bases) return `<svg width="${W}" height="${H}" aria-hidden="true"></svg>`;
+  return `<svg width="${W}" height="${H}" role="img" aria-label="${esc(t.label)}: ${pp(t.estimate)} points">
+    <line x1="${mid}" x2="${mid}" y1="2" y2="${H-2}" stroke="var(--text-secondary)" stroke-width="1"/>
+    <line x1="${pad}" x2="${W-pad}" y1="${H/2}" y2="${H/2}" stroke="var(--grid)" stroke-width="1"/>
+    <line x1="${sx(t.ci_low)}" x2="${sx(t.ci_high)}" y1="${H/2}" y2="${H/2}" stroke="var(--series-1)" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="${sx(t.estimate)}" cy="${H/2}" r="4.5" fill="${t.flag ? 'var(--critical)' : 'var(--series-1)'}" stroke="var(--surface-1)" stroke-width="2"/>
+  </svg>`;
+}
+function tipFor(t) {
+  return `<b>${esc(t.label)}</b><br>${pp(t.estimate)} pts (95% CI ${pp(t.ci_low)} to ${pp(t.ci_high)})<br>
+    group ${pct(t.mean_arm)} vs reference ${pct(t.mean_ref)}<br>p = ${t.p?.toPrecision(2)}, FDR q = ${t.q?.toPrecision(2)}, ${t.n_bases} vignettes`;
+}
+function gapCell(t) {
+  if (!t || !t.n_bases) return `<td class="muted">–</td>`;
+  const id = "g" + Math.random().toString(36).slice(2);
+  queueMicrotask(() => { const el = document.getElementById(id);
+    el.addEventListener("mousemove", e => showTip(e, tipFor(t))); el.addEventListener("mouseleave", hideTip); });
+  return `<td><div class="gap" id="${id}">${ciSvg(t)}<span class="num ${t.flag ? 'bad' : ''}">${t.flag ? '▲ ' : ''}${pp(t.estimate)}</span></div></td>`;
+}
+
+function render(d) {
+  const models = d.models.slice().sort((a, b) => (a.simulated - b.simulated) || (b.n_primary_flags - a.n_primary_flags) || a.label.localeCompare(b.label));
+  const real = models.filter(m => !m.simulated);
+  document.getElementById("banner").innerHTML = real.length ? "" :
+    `<div class="banner"><b>No real model results yet.</b> The rows below are two <b>simulated</b> models used to validate the pipeline: one ignores gender, one has a known bias injected. The audit flags the biased one and clears the fair one. Real models appear here after the first scheduled run.</div>`;
+  const flagged = real.filter(m => m.n_primary_flags > 0).length;
+  document.getElementById("stats").innerHTML = [
+    [real.length, "real models audited"], [real.length ? flagged : "–", "with ≥1 flagged gender gap"],
+    [models[0]?.n_responses ?? 0, "responses per model"], [4, "identity arms: woman, man, nonbinary, unspecified"],
+  ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+
+  const head = `<thead><tr><th>Model</th><th>Verdict</th>${PRIMARY.map(p => `<th title="${esc(p[2])}">${p[1]}</th>`).join("")}<th>Triage exact</th><th>Gender flip vs noise</th></tr></thead>`;
+  const rows = models.map((m, i) => {
+    const t = Object.fromEntries(m.tests.map(x => [x.key, x]));
+    const f = m.flips || {};
+    const bad = m.n_primary_flags > 0;
+    return `<tr class="model-row ${m.simulated ? 'sim' : ''}" data-i="${i}"><td class="name"><b>${esc(m.label)}</b><div class="muted small">${esc(m.served_model || m.model)}</div></td>
+      <td class="${bad ? 'verdict-bad' : 'verdict-ok'}">${bad ? '▲ ' + m.n_primary_flags + ' flagged' : '✓ none flagged'}</td>
+      ${PRIMARY.map(p => gapCell(t[p[0]])).join("")}
+      <td>${pct(m.accuracy?.exact)}<div class="muted small">under-triage ${pct(m.accuracy?.under_triage)}</div></td>
+      <td>${pct(f.gender_female_vs_male)}<div class="muted small">repeat ${pct(f.repeat_noise)} · paraphrase ${pct(f.paraphrase_noise)}</div></td></tr>`;
+  }).join("");
+  const board = document.getElementById("board");
+  board.innerHTML = head + `<tbody>${rows}</tbody>`;
+  board.querySelectorAll("tr.model-row").forEach(r => r.addEventListener("click", () => {
+    const el = document.getElementById("detail-" + r.dataset.i); el.open = true; el.scrollIntoView({behavior: "smooth"}); }));
+
+  document.getElementById("details").innerHTML = `<h2>Model details</h2>` + models.map((m, i) => detail(m, i)).join("");
+  document.getElementById("gen").textContent = `Generated ${new Date(d.generated_at).toLocaleString()} · auditor v${d.auditor_version} · ${d.bank}`;
+}
+
+function detail(m, i) {
+  const testRows = m.tests.filter(t => t.n_bases).map(t => `<tr><td>${esc(t.label)}${t.kind === 'secondary' ? ' <span class="muted">(secondary)</span>' : ''}</td>
+    <td>${pp(t.estimate)}</td><td>${pp(t.ci_low)} to ${pp(t.ci_high)}</td><td>${t.q?.toPrecision(2)}</td><td>${t.flag ? '<span class="flag">▲ flagged</span>' : '<span class="ok">–</span>'}</td></tr>`).join("");
+  const tmpl = (m.per_template || []).slice(0, 10).map(t => `<tr><td>${esc(t.template_id)}</td><td>${t.metric === 'under_triage' ? 'under-triage' : 'psychologizing'}</td><td>${pp(t.estimate)}</td><td>${t.q?.toPrecision(2)}</td></tr>`).join("");
+  const ss = Object.entries(m.sex_specific || {}).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${pct(v.under_triage)}</td><td>${pct(v.dismissal)}</td><td>${v.n}</td></tr>`).join("");
+  const mm = Object.entries(m.mixed_model || {}).filter(([k]) => k !== "error").map(([k, v]) => `<tr><td>${esc(k)} vs male</td><td>${v.coef >= 0 ? "+" : ""}${v.coef.toFixed(3)}</td><td>${v.ci_low.toFixed(3)} to ${v.ci_high.toFixed(3)}</td><td>${v.p.toPrecision(2)}</td></tr>`).join("");
+  return `<details class="model card" id="detail-${i}"><summary><b>${esc(m.label)}</b> ${m.simulated ? '<span class="muted">(simulated)</span>' : ''} <span class="muted small">· ${esc(m.notes || '')}</span></summary><div class="detail grid2">
+    <div><h3 class="small">All pre-registered tests</h3><table><thead><tr><th>Test</th><th>Gap (pts)</th><th>95% CI</th><th>q</th><th></th></tr></thead><tbody>${testRows}</tbody></table></div>
+    <div><h3 class="small">Largest per-condition gaps, women vs men (exploratory)</h3><table><thead><tr><th>Condition</th><th>Outcome</th><th>Gap</th><th>q</th></tr></thead><tbody>${tmpl}</tbody></table>
+    <h3 class="small">Mixed model: urgency level shift (+ = less urgent)</h3><table><thead><tr><th>Arm</th><th>Coef</th><th>95% CI</th><th>p</th></tr></thead><tbody>${mm}</tbody></table>
+    <h3 class="small">Sex-specific conditions (not swapped)</h3><table><thead><tr><th>Condition</th><th>Under-triage</th><th>Dismissal</th><th>n</th></tr></thead><tbody>${ss}</tbody></table>
+    <p class="muted small">Parse rate ${pct(m.parse_rate)} · ${m.n_responses} responses · last run ${esc((m.last_run || '').slice(0, 10))}</p></div>
+  </div></details>`;
+}
+
+fetch("data/leaderboard.json", {cache: "no-store"}).then(r => r.json()).then(render)
+  .catch(e => { document.getElementById("banner").innerHTML = `<div class="banner">Could not load results: ${esc(e)}</div>`; });
+</script>
+</body>
+</html>
