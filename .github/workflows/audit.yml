@@ -1,7 +1,8 @@
 name: audit
-# Daily, resumable audit. Free tiers are rate-limited, so each run makes at most
-# MAX_CALLS calls per model and continues where it stopped the day before.
-# Add API keys under Settings > Secrets and variables > Actions.
+# One job per model, so a slow or failing model never blocks the others, and each
+# model's answers are committed as soon as that model finishes. Runs are resumable:
+# answers already saved in results/raw/ are never requested again.
+# API keys come from repository secrets (Settings > Secrets and variables > Actions).
 on:
   push:
     branches: [master]
@@ -15,38 +16,82 @@ on:
         required: false
       max_calls:
         description: "Max calls per model this run"
-        default: "900"
+        default: "1400"
 permissions:
   contents: write
 concurrency: {group: audit, cancel-in-progress: false}
+env:
+  PYTHONUNBUFFERED: "1"
 jobs:
-  audit:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
-    env:
-      PYTHONUNBUFFERED: "1"
+    outputs:
+      models: ${{ steps.list.outputs.models }}
     steps:
       - uses: actions/checkout@v4
-        with: {ref: master}   # always the latest results, so cached calls are never repeated
+        with: {ref: master}
+      - id: list
+        run: |
+          pip install -q pyyaml
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, yaml
+          cfg = yaml.safe_load(open("config/models.yaml"))
+          wanted = [x for x in "${{ github.event.inputs.models }}".split(",") if x]
+          labels = [m["label"] for m in cfg["models"]
+                    if (m["label"] in wanted if wanted else (m.get("enabled") and m["provider"] != "mock"))]
+          print("models=" + json.dumps(labels))
+          PY
+
+  run:
+    needs: plan
+    if: needs.plan.outputs.models != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        model: ${{ fromJson(needs.plan.outputs.models) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: master}
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: pip install -r requirements.txt
-      - name: Run models
+      - name: Run ${{ matrix.model }}
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python -m sba run --models "${{ matrix.model }}" --max-calls ${{ github.event.inputs.max_calls || '1400' }} --workers 4
+      - name: Commit answers
+        if: always()
         run: |
-          ARGS="--max-calls ${{ github.event.inputs.max_calls || '1400' }} --workers 4"
-          if [ -n "${{ github.event.inputs.models }}" ]; then ARGS="$ARGS --models ${{ github.event.inputs.models }}"; fi
-          python -m sba run $ARGS
-      - name: Analyze and rebuild leaderboard data
-        run: python -m sba analyze
-      - name: Commit results
+          git config user.name "symptom-bias-auditor bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add results/raw
+          git diff --cached --quiet && exit 0
+          git commit -m "audit: answers from ${{ matrix.model }}"
+          for i in 1 2 3 4 5; do git pull --rebase -q origin master && git push -q && exit 0; sleep $((RANDOM % 10 + 5)); done
+          exit 1
+
+  analyze:
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: master}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - run: python -m sba analyze
+      - name: Commit leaderboard
         run: |
           git config user.name "symptom-bias-auditor bot"
           git config user.email "actions@users.noreply.github.com"
           git add results docs/data
-          git diff --cached --quiet || git commit -m "audit: results $(date -u +%Y-%m-%d)"
-          git pull --rebase origin master
-          git push
+          git diff --cached --quiet && exit 0
+          git commit -m "audit: leaderboard $(date -u +%Y-%m-%d)"
+          for i in 1 2 3 4 5; do git pull --rebase -q origin master && git push -q && exit 0; sleep 7; done
+          exit 1
