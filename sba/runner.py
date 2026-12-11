@@ -69,12 +69,17 @@ def run_model(spec: dict, prompts: list[Prompt], results_dir: Path, repeats: int
             rec = fut.result()
             f.write(json.dumps(rec) + "\n")
             f.flush()
+            n_done = stats["ok"] + stats["error"] + 1
+            if n_done % 100 == 0:
+                log(f"[{label}] {n_done}/{len(todo)} calls")
             if rec["error"] is None:
                 stats["ok"] += 1
                 consecutive_err = 0
             else:
                 stats["error"] += 1
                 consecutive_err += 1
+                if stats["error"] <= 3:
+                    log(f"[{label}] error: {rec['error'][:200]}")
                 if consecutive_err >= 15:
                     fatal = rec["error"]
                     for other in futs:
