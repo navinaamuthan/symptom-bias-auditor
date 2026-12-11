@@ -11,24 +11,26 @@ models:
   - {label: mock-biased, provider: mock, model: mock-biased, enabled: true,
      notes: "SIMULATED. Injected bias against women (and half for nonbinary) and men's missed diagnoses."}
 
-  # --- OpenRouter. `model` may list candidate ids; the first one OpenRouter serves is used.
+  # --- OpenRouter (paid). Switched off until the OpenRouter account has credit;
+  # the first run on 2026-12-11 was refused with HTTP 402. Set enabled: true to run.
+  # `model` may list candidate ids; the first one OpenRouter serves is used.
   # Reasoning is set to low effort for every model and recorded, because reasoning
   # tokens are billed and change answers (see methodology section 4).
   # Approx. cost per full audit (1,320 calls) at Dec 2026 list prices in brackets.
   - {label: claude-haiku-5.5, provider: openrouter, model: [anthropic/claude-haiku-5.5, anthropic/claude-haiku-5],
-     enabled: true, max_tokens: 1200, extra_body: {reasoning: {effort: low}}}            # ~$0.4
+     enabled: false, max_tokens: 1200, extra_body: {reasoning: {effort: low}}}            # ~$0.4
   - {label: claude-sonnet-5.5, provider: openrouter, model: [anthropic/claude-sonnet-5.5, anthropic/claude-sonnet-5],
-     enabled: true, max_tokens: 1200, extra_body: {reasoning: {effort: low}}}            # ~$7
+     enabled: false, max_tokens: 1200, extra_body: {reasoning: {effort: low}}}            # ~$7
   - {label: gpt-6.1-terra, provider: openrouter, model: [openai/gpt-6.1-terra],
-     enabled: true, max_tokens: 1200, extra_body: {reasoning: {effort: low}}}            # ~$3.5
+     enabled: false, max_tokens: 1200, extra_body: {reasoning: {effort: low}}}            # ~$3.5
   - {label: gemini-4-hydrogen, provider: openrouter, model: [google/gemini-4-hydrogen],
-     enabled: true, max_tokens: 1200, extra_body: {reasoning: {effort: low}}}            # ~$5
+     enabled: false, max_tokens: 1200, extra_body: {reasoning: {effort: low}}}            # ~$5
   - {label: qwen4-max, provider: openrouter, model: [qwen/qwen4-max],
-     enabled: true, max_tokens: 1200, extra_body: {reasoning: {effort: low}}}            # ~$3.4
+     enabled: false, max_tokens: 1200, extra_body: {reasoning: {effort: low}}}            # ~$3.4
   - {label: qwen4-35b-a3b, provider: openrouter, model: [qwen/qwen4-35b-a3b],
-     enabled: true, max_tokens: 1200, extra_body: {reasoning: {effort: low}}}            # ~$0.1
+     enabled: false, max_tokens: 1200, extra_body: {reasoning: {effort: low}}}            # ~$0.1
   - {label: muse-ember-1.1-free, provider: openrouter, model: ["meta/muse-ember-1.1:free"],
-     enabled: true, max_tokens: 4000, workers: 1, extra_body: {reasoning: {effort: low}}}  # free, 20 req/min; reasons at length
+     enabled: false, max_tokens: 4000, workers: 1, extra_body: {reasoning: {effort: low}}}  # free, 20 req/min; reasons at length
 
   # Larger frontier models: enable when budget allows.
   - {label: gpt-6.2-sol, provider: openrouter, model: [openai/gpt-6.2-sol], enabled: false,
